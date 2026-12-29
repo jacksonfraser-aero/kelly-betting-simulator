@@ -40,7 +40,7 @@ BAYESIAN_BENCHMARK = 68.2   # Day 4 tournament, knows game structure
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--episodes", type=int, default=20_000)
-    parser.add_argument("--alpha", type=float, default=0.1)
+    parser.add_argument("--alpha", type=float, default=0.05)
     parser.add_argument("--informed", type=float, default=0.3)
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()
