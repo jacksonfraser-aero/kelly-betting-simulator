@@ -9,9 +9,9 @@ selection, and a reinforcement-learning agent that learns to cope).
 Built in Python with numpy; every module is unit-tested, and every
 experiment is a script with fixed seeds.
 
-## Section 1 -- Bet sizing and market making
+## Section 1: Bet sizing and market making
 
-### Day 1: Kelly with a known edge
+### Kelly with a known edge
 
 Even-money bet, true win probability p = 0.55 (Kelly optimal f* = 0.10),
 1,000 sequential bets, 20,000 Monte Carlo paths:
@@ -30,7 +30,7 @@ expectation (about 21,000 for full Kelly and 400M for double Kelly).
 - **Full Kelly maximises median (typical) growth**, consistent with theory.
 - **Over-betting is catastrophic in the typical case**: double Kelly has a
   median *below the starting bankroll* and a ~46% chance of losing half the
-  bankroll -- despite an enormous *mean*, driven entirely by a tiny number of
+  bankroll, despite an enormous *mean* driven entirely by a tiny number of
   extreme lucky paths. Mean outcomes are deeply misleading for multiplicative
   wealth processes.
 - **Half Kelly gives up surprisingly little growth for a large cut in risk**,
@@ -39,7 +39,7 @@ expectation (about 21,000 for full Kelly and 400M for double Kelly).
 ![Log-growth vs bet fraction](figures/growth_curve.png)
 ![Bankroll paths](figures/bankroll_paths.png)
 
-### Day 2: Kelly with an estimated edge
+### Kelly with an estimated edge
 
 Real bettors never know p; they estimate it. Here the bettor observes a
 finite history of outcomes, estimates the win rate, and bets
@@ -60,15 +60,15 @@ estimate gets noisier:
 Kelly on the believed edge (-0.0035 per bet), while a multiplier around
 0.3 remains profitable.
 
-Why: the log-growth curve is asymmetric around its peak -- over-betting is
-punished far more than under-betting -- so estimation error pushes optimal
-sizing below full Kelly. This is the quantitative case for fractional
-Kelly, and for conservatism whenever your edge is self-estimated.
+Why: the log-growth curve is asymmetric around its peak, so over-betting
+is punished far more than under-betting and estimation error pushes
+optimal sizing below full Kelly. This is the quantitative case for
+fractional Kelly, and for conservatism whenever your edge is self-estimated.
 
 ![Noisy edge](figures/noisy_edge_multiplier.png)
 ![Biased edge](figures/biased_edge_multiplier.png)
 
-### Day 3: Market making against informed flow
+### Market making against informed flow
 
 A market-making game: a hidden value V (sum of three dice, mean 10.5)
 and a maker quoting bid/ask each round. Noise traders (buy/sell at
@@ -89,13 +89,13 @@ A naive maker quoting a fixed +-1.0 spread around the prior, across
 This is **adverse selection**: spread income from noise traders is a
 roughly constant revenue stream, while losses to informed traders scale
 with how often the maker's quotes are far from the truth. In the example
-game below, V = 3 -- far below the prior of 10.5 -- and informed traders
+game below, V = 3, far below the prior of 10.5, and informed traders
 sell to the maker's bid all game long while it never updates its view.
 
 ![Example game](figures/example_game.png)
 ![Informed share sweep](figures/informed_share_sweep.png)
 
-### Day 4: Strategies that fight back
+### Strategies that fight back
 
 Two upgrades over the naive maker, tested head-to-head on identical
 market conditions (1,500 games per point):
@@ -134,9 +134,9 @@ bot scored on the identical trader sequence:
     python scripts/play_market_game.py --rounds 40 --informed 0.5
 
 Watch for one-sided streaks (move your quotes toward the side being
-hit) and passes (you are straddling V -- sit and collect).
+hit) and passes (you are straddling V, so sit and collect).
 
-## Section 2 -- A reinforcement-learning market maker
+## Section 2: A reinforcement-learning market maker
 
 Can a model-free agent, seeing only a coarse summary of the order flow,
 rediscover the quoting strategy that the Bayesian maker derives from
@@ -144,11 +144,11 @@ exact inference? The game becomes a POMDP: the hidden value V never
 appears in the observation, so the agent must infer it from the flow.
 
 **Environment** (src/rl_env.py, Gymnasium API). Observation: four
-discretised features -- flow imbalance (buys minus sells), quote-centre
+discretised features: flow imbalance (buys minus sells), quote-centre
 offset from the prior, inventory, and a coarse game clock. Action:
 move the quote centre by one of {-1.0, -0.5, 0, +0.5, +1.0} at a fixed
 +-1.0 spread. Reward: the per-fill mispricing (ask - V on a sale,
-V - bid on a purchase), which telescopes exactly to the settled P&L --
+V - bid on a purchase), which telescopes exactly to the settled P&L,
 a property pinned by a unit test. V is used to compute the reward
 during training but is never observable to the agent.
 
@@ -161,19 +161,19 @@ seed block.
 
 **Training results** (30% informed flow). A first run with constant
 alpha = 0.1 oscillated between ~48 and ~18 and happened to end on a
-dip (final-episode snapshot: 20.7) -- the motivation for checkpoint
+dip (final-episode snapshot: 20.7), which is why I added checkpoint
 selection. With alpha = 0.05 and best-checkpoint selection, the agent
 scores **49.2 over 1,000 fresh held-out games**, against a naive /
 hold-still benchmark of ~29 and a Bayesian-maker ceiling of ~68: the
 agent recovers roughly half of the gap between never adapting and
 exact inference, from four coarse features and no model of the game.
-State-space coverage is 29% of bins -- most extreme-feature
+State-space coverage is 29% of bins, because most extreme-feature
 combinations are simply unreachable in 100-round games.
 
 ![RL learning curve](figures/rl_learning_curve.png)
 
 **Tournament entry** (src/rl_maker.py). The frozen Q-table is wrapped
-as a MarketMaker and entered in the Day 4 tournament. Note the agent
+as a MarketMaker and entered in the same tournament. Note the agent
 was trained only at 30% informed flow, so the sweep tests it
 out-of-distribution at the extremes:
 
@@ -187,23 +187,22 @@ The agent beats the naive maker at 30% and 60% informed flow, roughly
 matches it with none (97.9 against 98.0), and stays profitable at 60%
 informed, where naive loses heavily, but does not
 overtake the hand-designed inventory-aware heuristic. At this scale of
-state space and training, a good inductive bias is hard to out-learn:
-a limitation stated plainly, and the motivation for the DQN stretch
-goal.
+state space and training, a good inductive bias is hard to out-learn,
+which is the motivation for the DQN stretch goal.
 
 ![Strategy tournament](figures/strategy_tournament.png)
 
-**Policy inspection** (scripts/inspect_policy.py). Cracking open the
+**Policy inspection** (scripts/inspect_policy.py). Inspecting the
 Q-table produced three findings. First, a design discovery: because
 the maker fills every trade, flow imbalance and inventory are
-deterministically linked (inventory = -imbalance) -- the observation
+deterministically linked (inventory = -imbalance), so the observation
 has three effective degrees of freedom, not four, which explains the
 29% state coverage. Second, Q-values are dominated by state value;
 in many core cells the best action's margin over the runner-up is
 within estimation noise, so the policy maps mask indifferent cells
-rather than paint argmax-over-noise. Third, the decisive cells show
-the agent rediscovered flow-following -- move quotes toward the side
-being hit -- with a +0.33 directional correlation against the
+rather than paint argmax-over-noise. Third, the decisive cells hint
+that the agent learned to follow the flow (move quotes toward the side
+being hit), with a +0.33 directional correlation against the
 Bayesian maker's empirical behaviour (over 34 cells, just short of
 significance at 5%, so weak evidence), plus a learned reversion floor:
 it quotes back up into heavy sell flow once the centre falls below
@@ -214,12 +213,12 @@ distribution from experience.
 
 **Ablation: reward density** (scripts/ablate_reward_density.py). The
 dense per-fill reward and a sparse settlement-only reward have an
-IDENTICAL total per episode -- the only difference is when the agent
+identical total per episode; the only difference is when the agent
 receives it. Dense reaches its plateau (~54) within ~2,000 episodes;
 sparse eventually reaches a comparable level (~43) but only after a
 catastrophic early dip to -230 and roughly 4x the episodes to
-stabilise. Same objective, same algorithm -- the gap is entirely the
-cost of credit assignment across 100 undifferentiated steps.
+stabilise. Since the objective and the algorithm are the same, the gap
+is the cost of credit assignment across 100 steps that look alike.
 
 ![Reward density ablation](figures/reward_density_ablation.png)
 
@@ -231,11 +230,11 @@ degeneracy finding predicts should now cost nothing.
 Install dependencies and run the experiments:
 
     pip install -r requirements.txt
-    python scripts/run_bankroll_sim.py       # Day 1: fraction comparison
-    python scripts/run_estimation_study.py   # Day 2: estimated-edge studies
-    python scripts/run_market_game.py        # Day 3: adverse selection
-    python scripts/run_tournament.py         # Day 4 + RL: strategy tournament
-    python scripts/train_rl_maker.py         # Section 2: train the RL maker (overwrites models/qtable.npy)
+    python scripts/run_bankroll_sim.py       # Kelly with a known edge
+    python scripts/run_estimation_study.py   # Kelly with an estimated edge
+    python scripts/run_market_game.py        # adverse selection
+    python scripts/run_tournament.py         # strategy tournament, including the RL maker
+    python scripts/train_rl_maker.py         # train the RL maker (overwrites models/qtable.npy)
 
 Run the test suite:
 
@@ -253,7 +252,7 @@ Run the test suite:
 - [x] Inventory-aware and Bayesian market-making strategies
 - [x] Strategy tournament: P&L vs informed share by strategy
 - [x] Human-playable CLI mode
-- [x] Gymnasium-style environment with discretised POMDP observations
+- [x] Gymnasium environment with discretised POMDP observations
 - [x] Tabular Q-learning agent with seed-separated evaluation
 - [x] Trained agent entered in the strategy tournament
 - [x] Policy inspection and heatmaps
