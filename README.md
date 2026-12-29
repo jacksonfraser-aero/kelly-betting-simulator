@@ -6,8 +6,8 @@ what estimation error does to it), and **how to quote prices** when
 some of your counterparties know more than you (market making, adverse
 selection, and a reinforcement-learning agent that learns to cope).
 
-Built in Python with numpy; every module unit-tested (40 tests);
-every experiment reproducible from a script with fixed seeds.
+Built in Python with numpy; every module is unit-tested, and every
+experiment is a script with fixed seeds.
 
 ## Section 1 -- Bet sizing and market making
 
@@ -22,6 +22,10 @@ Even-money bet, true win probability p = 0.55 (Kelly optimal f* = 0.10),
 | Half Kelly (f = 0.05) | 42.6 | 142 | 0.003 |
 | Full Kelly (f = 0.10) | 150 | 15,006 | 0.037 |
 | Double Kelly (f = 0.20) | **0.87** | 23.9M | **0.457** |
+
+The mean column is a simulation estimate. With 20,000 paths the rare
+very large winners are mostly missed, so it sits well below the exact
+expectation (about 21,000 for full Kelly and 400M for double Kelly).
 
 - **Full Kelly maximises median (typical) growth**, consistent with theory.
 - **Over-betting is catastrophic in the typical case**: double Kelly has a
@@ -101,7 +105,9 @@ market conditions (1,500 games per point):
 - **Bayesian**: maintains a posterior over V and updates it on every
   buy, sell, and pass (noise traders never pass, so a pass is pure
   signal that V lies between the quotes). Quotes centre on the
-  posterior mean.
+  posterior mean. It is given the noise level of informed traders but
+  assumes 30% informed flow throughout the sweep, so it is correctly
+  specified only at 30%.
 
 Mean P&L as informed flow rises from 0% to 60%:
 
@@ -111,10 +117,10 @@ Mean P&L as informed flow rises from 0% to 60%:
 | 30% | 27.3 | 60.2 | 68.2 |
 | 60% | **-46.2** | 41.0 | **48.4** |
 
-The naive maker's losses were never about bad luck -- they were the
-cost of not listening. The Bayesian maker extracts the information
-content of the same flow that was bleeding the naive one, and stays
-profitable even when a majority of traders are informed.
+The naive maker loses because it never updates on the flow. The
+Bayesian maker uses the same flow to learn where V is, and stays
+profitable even when a majority of traders are informed, despite
+assuming the wrong informed share at 0% and 60%.
 
 ![Strategy tournament](figures/strategy_tournament.png)
 ![Bayesian convergence](figures/bayesian_convergence.png)
@@ -177,8 +183,9 @@ out-of-distribution at the extremes:
 | 30% | 27.3 | 60.2 | 68.2 | 50.7 |
 | 60% | -46.2 | 41.0 | 48.4 | 15.3 |
 
-The agent beats the naive maker at every informed share -- and stays
-profitable at 60% informed, where naive loses heavily -- but does not
+The agent beats the naive maker at 30% and 60% informed flow, roughly
+matches it with none (97.9 against 98.0), and stays profitable at 60%
+informed, where naive loses heavily, but does not
 overtake the hand-designed inventory-aware heuristic. At this scale of
 state space and training, a good inductive bias is hard to out-learn:
 a limitation stated plainly, and the motivation for the DQN stretch
@@ -197,7 +204,8 @@ within estimation noise, so the policy maps mask indifferent cells
 rather than paint argmax-over-noise. Third, the decisive cells show
 the agent rediscovered flow-following -- move quotes toward the side
 being hit -- with a +0.33 directional correlation against the
-Bayesian maker's empirical behaviour, plus a learned reversion floor:
+Bayesian maker's empirical behaviour (over 34 cells, just short of
+significance at 5%, so weak evidence), plus a learned reversion floor:
 it quotes back up into heavy sell flow once the centre falls below
 where V can plausibly be, having inferred the support of the value
 distribution from experience.
@@ -227,7 +235,7 @@ Install dependencies and run the experiments:
     python scripts/run_estimation_study.py   # Day 2: estimated-edge studies
     python scripts/run_market_game.py        # Day 3: adverse selection
     python scripts/run_tournament.py         # Day 4 + RL: strategy tournament
-    python scripts/train_rl_maker.py         # Section 2: train the RL maker
+    python scripts/train_rl_maker.py         # Section 2: train the RL maker (overwrites models/qtable.npy)
 
 Run the test suite:
 
@@ -249,7 +257,8 @@ Run the test suite:
 - [x] Tabular Q-learning agent with seed-separated evaluation
 - [x] Trained agent entered in the strategy tournament
 - [x] Policy inspection and heatmaps
-- [ ] Ablations: sparse reward, feature removal
+- [x] Ablation: sparse reward
+- [ ] Ablation: feature removal
 - [ ] DQN via stable-baselines3 (stretch)
 - [ ] Simultaneous correlated bets (portfolio Kelly)
 
